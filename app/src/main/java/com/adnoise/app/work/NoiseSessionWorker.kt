@@ -6,6 +6,9 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.adnoise.app.data.UrlPool
+import com.adnoise.app.data.db.AppDatabase
+import com.adnoise.app.data.db.NoiseActionEntity
+import com.adnoise.app.data.db.NoiseMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -31,11 +34,13 @@ class NoiseSessionWorker(
         val category = urlPool.pickCategory()
         val urls = urlPool.pickUrls(category, count = Random.nextInt(2, 4))
 
-        if (isAppInForeground()) {
+        val mode = if (isAppInForeground()) NoiseMode.FOREGROUND else NoiseMode.BACKGROUND
+        if (mode == NoiseMode.FOREGROUND) {
             ForegroundSessionBus.request(category, urls)
         } else {
             runBackgroundSession(urls)
         }
+        logActions(category, urls, mode)
 
         NoiseWorkScheduler.scheduleNext(applicationContext)
         return Result.success()
@@ -53,6 +58,14 @@ class NoiseSessionWorker(
                 // Best-effort: one bad URL shouldn't break the chain.
             }
             delay(Random.nextLong(3_000, 12_000))
+        }
+    }
+
+    private suspend fun logActions(category: String, urls: List<String>, mode: NoiseMode) {
+        val dao = AppDatabase.getInstance(applicationContext).noiseActionDao()
+        val timestamp = System.currentTimeMillis()
+        urls.forEach { url ->
+            dao.insert(NoiseActionEntity(timestamp = timestamp, category = category, url = url, mode = mode))
         }
     }
 }

@@ -52,6 +52,10 @@ tasks.named("preBuild") {
     dependsOn(copyUrlPool)
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // Compose
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
